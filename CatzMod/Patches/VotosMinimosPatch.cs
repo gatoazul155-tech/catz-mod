@@ -21,7 +21,7 @@ public static class VotosMinimosPatch
         // Só o host roda essa lógica
         if (!AmongUsClient.Instance.AmHost) return true;
 
-        var opts = OptionsManager.GetOptions<CatzOptions>();
+        var opts = OptionGroupSingleton<CatzOptions>.Instance;
         if (opts == null || !opts.VotosMinimosCatz) return true;
 
         // Verifica se todos já votaram (igual ao vanilla)
@@ -78,12 +78,12 @@ public static class VotosMinimosPatch
                 }
             }
 
-            __instance.RpcVotingComplete(
-                __instance.playerStates.ToArray()
-                    .Select(ps => new MeetingHud.VoterState { VoterId = ps.PlayerId, VotedForId = ps.VotedForId })
-                    .ToArray(),
-                exiledPlayer,
-                tie);
+            var states = __instance.playerStates.ToArray()
+                .Select(ps => new MeetingHud.VoterState { VoterId = ps.PlayerId, VotedForId = ps.VotedForId })
+                .ToArray();
+            ushort exiledId = exiledPlayer != null ? (ushort)exiledPlayer.PlayerId : ushort.MaxValue;
+
+            __instance.RpcVotingComplete(states, exiledPlayer, false, tie, exiledId);
 
             return false; // cancela o processamento vanilla
         }
