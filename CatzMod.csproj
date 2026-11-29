@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>CatzMod</AssemblyName>
+    <RootNamespace>CatzMod</RootNamespace>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <!--
+    INSTRUÇÕES DE BUILD:
+    1. Copie as DLLs de Among Us (pasta BepInEx\core e Among Us_Data\Managed)
+       para a pasta "libs/" neste projeto.
+    2. As DLLs necessárias estão listadas abaixo.
+    3. Execute: dotnet build -c Release
+    4. O arquivo CatzMod.dll vai para bin\Release\net6.0\CatzMod.dll
+    5. Coloque esse DLL em: Among Us\BepInEx\plugins\CatzMod\
+  -->
+
+  <ItemGroup Label="BepInEx + Reactor (NuGet)">
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.674" />
+    <PackageReference Include="Reactor" Version="2.3.1" />
+    <PackageReference Include="AllOfUs.MiraAPI" Version="1.0.4" />
+  </ItemGroup>
+
+  <!--
+    DLLs do jogo — copie de:
+      Among Us\Among Us_Data\Managed\
+      Among Us\BepInEx\core\
+    para a pasta libs\ deste projeto.
+  -->
+  <ItemGroup Label="Game libs (copie para libs/)">
+    <Reference Include="Assembly-CSharp">
+      <HintPath>libs\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp-firstpass">
+      <HintPath>libs\Assembly-CSharp-firstpass.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>libs\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>libs\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>libs\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2Cppcorlib">
+      <HintPath>libs\Il2Cppcorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>
