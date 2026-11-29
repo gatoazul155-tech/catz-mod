@@ -1,4 +1,5 @@
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using MiraAPI.PluginLoading;
@@ -8,7 +9,7 @@ namespace CatzMod;
 
 [BepInPlugin(Id, "CatzMod", Version)]
 [BepInDependency(ReactorPlugin.Id)]
-[BepInDependency(MiraApiPlugin.Id)]
+[BepInDependency("com.all-of-us.mira-api")]
 public class CatzPlugin : BasePlugin, IMiraPlugin
 {
     public const string Id = "com.catz.mod";
@@ -16,7 +17,7 @@ public class CatzPlugin : BasePlugin, IMiraPlugin
 
     public string LicenseFile => "LICENSE";
     public string OptionsTitleText => "CatzMod";
-    public System.IO.FileInfo? GetConfigFile() => null;
+    public ConfigFile? GetConfigFile() => null;
 
     private Harmony _harmony = null!;
 
