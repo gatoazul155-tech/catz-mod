@@ -3,84 +3,94 @@ using System.Collections.Generic;
 using System.Linq;
 using CatzMod.Options;
 using HarmonyLib;
-using MiraAPI.Voting;
-using MiraAPI.Events;
-using MiraAPI.Events.Vanilla.Voting;
+using MiraAPI.GameOptions;
 
 namespace CatzMod.Patches;
 
 /// <summary>
 /// Patch de Votos Mínimos do CatzMod.
-///
-/// Regra: ao fim da votação, em vez de ejetar quem recebeu MAIS votos,
-/// ejeta quem recebeu MENOS votos.
-///
-/// Casos especiais:
-///  - Nenhum voto → ninguém sai
-///  - Menor número abaixo do mínimo configurado → ninguém sai
-///  - Empate no menor número → ninguém sai
+/// Ejeta quem recebeu MENOS votos em vez de mais.
+/// Empate no menor → ninguém sai.
+/// Menor menor que o mínimo configurado → ninguém sai.
 /// </summary>
-[HarmonyPatch]
+[HarmonyPatch(typeof(MeetingHud), nameof(MeetingHud.CheckForEndVoting))]
 public static class VotosMinimosPatch
 {
-    /// <summary>
-    /// Registra o handler do evento de votação via MiraAPI.
-    /// Chamado pelo Plugin.Load().
-    /// </summary>
-    public static void RegisterEvents()
+    public static bool Prefix(MeetingHud __instance)
     {
-        MiraEventManager.RegisterEventHandler<ProcessVotesEvent>(OnProcessVotes);
-    }
+        // Só o host roda essa lógica
+        if (!AmongUsClient.Instance.AmHost) return true;
 
-    private static void OnProcessVotes(ProcessVotesEvent e)
-    {
-        // Só age se o mod estiver ativado pelo host
-        var opts = MiraAPI.GameOptions.OptionsManager.GetOptions<CatzOptions>();
-        if (opts == null || !opts.VotosMinimosCatz) return;
+        var opts = OptionsManager.GetOptions<CatzOptions>();
+        if (opts == null || !opts.VotosMinimosCatz) return true;
+
+        // Verifica se todos já votaram (igual ao vanilla)
+        if (!__instance.playerStates.ToArray().All(ps => ps.AmDead || ps.DidVote))
+            return true;
 
         try
         {
-            // Calcula votos por jogador (utilitário do MiraAPI)
-            Dictionary<byte, float> votos = VotingUtils.CalculateNumVotes(e.Votes);
+            // Conta votos por jogador (ignora pulo = 253 e byte.MaxValue)
+            var votingData = new Dictionary<byte, int>();
+            foreach (var ps in __instance.playerStates.ToArray())
+            {
+                if (!ps.DidVote || ps.VotedForId >= 253) continue;
+                if (!votingData.ContainsKey(ps.VotedForId))
+                    votingData[ps.VotedForId] = 0;
+                votingData[ps.VotedForId]++;
+            }
 
-            // Candidatos: jogadores com >= 1 voto; ignora pulo (ID 253)
-            var candidatos = votos
-                .Where(x => x.Key != 253 && x.Value >= 1f)
-                .ToList();
+            // Candidatos: jogadores com >= 1 voto
+            var candidatos = votingData.Where(x => x.Value >= 1).ToList();
+
+            NetworkedPlayerInfo? exiledPlayer = null;
+            var tie = false;
 
             if (candidatos.Count == 0)
             {
-                // Ninguém votou em ninguém → ninguém sai
-                e.ExiledPlayer = null;
-                return;
+                // Ninguém recebeu voto → ninguém sai
+                exiledPlayer = null;
             }
-
-            float menor = candidatos.Min(x => x.Value);
-            int minimo = (int)opts.MinimoVotosCatz;
-
-            if (menor < minimo)
+            else
             {
-                // Menor número abaixo do mínimo configurado → ninguém sai
-                e.ExiledPlayer = null;
-                return;
+                int menor = candidatos.Min(x => x.Value);
+                int minimo = (int)opts.MinimoVotosCatz;
+
+                if (menor < minimo)
+                {
+                    // Abaixo do mínimo → ninguém sai
+                    exiledPlayer = null;
+                }
+                else
+                {
+                    var comMenos = candidatos.Where(x => x.Value == menor).ToList();
+                    if (comMenos.Count > 1)
+                    {
+                        // Empate → ninguém sai
+                        tie = true;
+                        exiledPlayer = null;
+                    }
+                    else
+                    {
+                        byte alvoId = comMenos[0].Key;
+                        exiledPlayer = GameData.Instance?.GetPlayerById(alvoId);
+                    }
+                }
             }
 
-            var comMenos = candidatos.Where(x => x.Value == menor).ToList();
+            __instance.RpcVotingComplete(
+                __instance.playerStates.ToArray()
+                    .Select(ps => new MeetingHud.VoterState { VoterId = ps.PlayerId, VotedForId = ps.VotedForId })
+                    .ToArray(),
+                exiledPlayer,
+                tie);
 
-            if (comMenos.Count > 1)
-            {
-                // Empate no menor número → ninguém sai
-                e.ExiledPlayer = null;
-                return;
-            }
-
-            // Um único jogador com menos votos → ele sai
-            byte alvoId = comMenos[0].Key;
-            e.ExiledPlayer = GameData.Instance?.GetPlayerById(alvoId);
+            return false; // cancela o processamento vanilla
         }
         catch (Exception ex)
         {
-            BepInEx.Unity.IL2CPP.UnityEngine.Debug.LogError($"[CatzMod] VotosMinimosPatch erro: {ex}");
+            BepInEx.Logging.Logger.CreateLogSource("CatzMod").LogError($"VotosMinimosPatch erro: {ex}");
+            return true; // em caso de erro, deixa o vanilla agir
         }
     }
 }
