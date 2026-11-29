@@ -52,8 +52,8 @@
       <HintPath>libs\UnityEngine.AudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="Il2Cppcorlib">
-      <HintPath>libs\Il2Cppcorlib.dll</HintPath>
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>libs\Il2Cppmscorlib.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
